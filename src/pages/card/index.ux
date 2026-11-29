@@ -1,0 +1,261 @@
+<template>
+  <div class="page" @swipe="onSwipe">
+    <div class="top">
+      <div class="scopeHit" @click="cycleScope">
+        <text class="badge">{{ scopeName }}</text>
+      </div>
+    </div>
+
+    <div class="mid" @click="toggleMean">
+      <text class="word" style="font-size: {{ ws }}px;">{{ w }}</text>
+      <div class="ms" if="{{ showMean }}">
+        <text class="mean" for="{{ groups }}">{{ $item.pos }}{{ $item.body }}</text>
+      </div>
+    </div>
+
+    <div class="bar">
+      <div class="hit" @click="prev">
+        <text class="bt">上一个</text>
+      </div>
+      <div class="plus {{ added ? 'ond' : '' }}" @click="addWrong">
+        <text class="pt" if="{{ !added }}">＋</text>
+        <text class="pt2" if="{{ added }}">✓</text>
+      </div>
+      <div class="hit" @click="next">
+        <text class="bt">下一个</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import { fitFont, parse, tierOf, tierStart, tierCount, TIER_NAME, getNum, setNum, loadWrong, saveWrong } from "../../common/store.js";
+
+export default {
+  data: {
+    sc: 0,
+    i: 0,
+    n: 1,
+    start: 0,
+    w: "",
+    groups: [],
+    ws: 26,
+    tier: "",
+    added: false,
+    showMean: true,
+    scopeName: "全部",
+    pnum: "1/1",
+  },
+
+  onInit() {
+    this.wrongArr = [];
+    this.TIER_NAME = TIER_NAME;
+    loadWrong((arr) => {
+      this.wrongArr = arr;
+      this.markAdded();
+    });
+    getNum("sc", (v) => {
+      this.sc = v >= 0 && v < 4 ? v : 0;
+      this.build();
+    });
+  },
+
+  onShow() {
+    if (this.ready) this.render();
+  },
+
+  onHide() {
+    setNum("sc", this.sc);
+  },
+
+  onDestroy() {
+    setNum("sc", this.sc);
+    if (global.runGC) global.runGC();
+  },
+
+  // 洗牌整个范围，随机出词：一轮刷完再洗一次
+  build() {
+    this.n = tierCount()[this.sc];
+    this.start = tierStart()[this.sc];
+    const a = [];
+    for (let i = 0; i < this.n; i++) a.push(this.start + i);
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    this.order = a;
+    this.cursor = 0;
+    this.render();
+  },
+
+  render() {
+    if (!this.order || !this.order.length) return;
+    const idx = this.order[this.cursor];
+    const it = parse(idx);
+    this.w = it.w;
+    this.groups = it.groups.length > 3 ? it.groups.slice(0, 3) : it.groups;
+    const len = Math.max(it.w.length, 1);
+    this.ws = fitFont(this.w, 148);
+    this.tier = tierOf(idx);
+    this.scopeName = TIER_NAME[this.sc];
+    this.ready = true;
+    this.markAdded();
+  },
+
+  markAdded() {
+    if (!this.w) return;
+    this.added = this.wrongArr.indexOf(this.w.toLowerCase()) >= 0;
+  },
+
+  toggleMean() {
+    this.showMean = !this.showMean;
+  },
+
+  cycleScope() {
+    this.sc = (this.sc + 1) % 4;
+    setNum("sc", this.sc);
+    this.build();
+  },
+
+  prev() {
+    if (!this.order || !this.order.length) return;
+    this.cursor = this.cursor <= 0 ? this.order.length - 1 : this.cursor - 1;
+    this.render();
+  },
+
+  next() {
+    if (!this.order || !this.order.length) return;
+    // 一轮刷完就重新洗牌，从头再来
+    if (this.cursor >= this.order.length - 1) { this.build(); return; }
+    this.cursor++;
+    this.render();
+  },
+
+  addWrong() {
+    const k = this.w.toLowerCase();
+    if (this.wrongArr.indexOf(k) >= 0) return;
+    this.wrongArr.push(k);
+    // 反馈只靠按钮变「已收」，不再写提示串（模板没有提示节点，写了也看不见）
+    this.added = true;
+    saveWrong(this.wrongArr, null);
+  },
+
+  onSwipe(e) {
+    const d = e && e.direction;
+    if (d === "up") this.next();
+    else if (d === "down") this.prev();
+    else if (d === "left") this.addWrong();
+    else if (d === "right") router.back();
+  },
+};
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+}
+.top {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  height: 30px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.scopeHit {
+  height: 30px;
+  justify-content: center;
+  padding-left: 8px;
+  padding-right: 14px;
+}
+.badge {
+  font-size: 11px;
+  color: #8b93a1;
+}
+.mid {
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.word {
+  flex-shrink: 0;
+  color: #ffffff;
+  font-weight: bold;
+  text-align: center;
+  lines: 1;
+}
+.ms {
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 2px;
+}
+.mean {
+  font-size: 12px;
+  color: #aeb5c2;
+  text-align: center;
+  margin-top: 4px;
+  line-height: 17px;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+.plus {
+  width: 48px;
+  height: 32px;
+  flex-grow: 0;
+  flex-shrink: 0;
+  justify-content: center;
+  align-items: center;
+  border-radius: 16px;
+  border: 1px solid #2a2f39;
+  background-color: #14161b;
+  overflow: hidden;
+}
+.pt {
+  font-size: 16px;
+  color: #cfd4dd;
+  text-align: center;
+}
+.pt2 {
+  width: 28px;
+  font-size: 15px;
+  line-height: 20px;
+  color: #7fd18a;
+  text-align: center;
+  lines: 1;
+  overflow: hidden;
+}
+.ond {
+  color: #6f7787;
+  border-color: #1e222a;
+  background-color: #101216;
+}
+.bar {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  height: 48px;
+  flex-shrink: 0;
+  padding-left: 2px;
+  padding-right: 2px;
+}
+.hit {
+  flex: 1;
+  flex-shrink: 0;
+  height: 48px;
+  justify-content: center;
+  align-items: center;
+}
+.bt {
+  font-size: 14px;
+  color: #cfd4dd;
+  text-align: center;
+}
+</style>

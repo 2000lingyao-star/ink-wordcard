@@ -1,0 +1,50 @@
+{
+  "package": "ink.hm.wordcard",
+  "name": "单词卡",
+  "versionName": "0.1.0",
+  "versionCode": 100,
+  "minPlatformVersion": 1000,
+  "icon": "/common/logo.png",
+  "deviceTypeList": [
+    "watch"
+  ],
+  "features": [
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.app"
+    },
+    {
+      "name": "system.prompt"
+    }
+  ],
+  "config": {
+    "logLevel": "log",
+    "designWidth": 168
+  },
+  "router": {
+    "entry": "pages/index",
+    "pages": {
+      "pages/index": {
+        "component": "index",
+        "launchMode": "singleTask"
+      },
+      "pages/card": {
+        "component": "index"
+      },
+      "pages/wrong": {
+        "component": "index"
+      },
+      "pages/detail": {
+        "component": "index"
+      },
+      "pages/quiz": {
+        "component": "index"
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+<script>
+import { DECK, HI, MID, LO } from "./common/words.js";
+
+// 词库只在这里 import 一次；其它页面从 global 读，避免每页内联一份
+function initDeck() {
+  if (typeof global === "undefined") return;
+  global.__deck = DECK;
+  global.__hi = HI;
+  global.__mid = MID;
+  global.__lo = LO;
+}
+initDeck();
+
+export default {
+  onCreate() {
+    initDeck();
+  },
+  onDestroy() {
+  }
+}
+</script>

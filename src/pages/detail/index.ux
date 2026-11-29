@@ -1,0 +1,186 @@
+<template>
+  <div class="page">
+    <text class="h">详情</text>
+    <scroll class="body" scroll-y="true">
+      <div class="inner">
+        <text class="w" style="font-size: {{ ws }}px;">{{ w }}</text>
+        <div class="g" for="{{ groups }}">
+          <text class="gb">{{ $item.pos }}{{ $item.body }}</text>
+          <div class="hr"></div>
+        </div>
+        <div class="famBox" if="{{ fam }}">
+          <text class="famT">同根变形</text>
+          <text class="fam">{{ fam }}</text>
+        </div>
+      </div>
+    </scroll>
+
+    <div class="bar">
+      <div class="hit" if="{{ !tip }}" @click="del">
+        <text class="bt del">删除</text>
+      </div>
+      <div class="hit" if="{{ tip }}">
+        <text class="bt tip">{{ tip }}</text>
+      </div>
+      <div class="hit" @click="back">
+        <text class="bt">返回</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import { fitFont, parse, tierOf, loadWrong, saveWrong, findIndex, getSel } from "../../common/store.js";
+
+export default {
+  data: {
+    w: "",
+    ws: 24,
+    groups: [],
+    fam: "",
+    tier: "",
+    tip: "",
+  },
+
+  onInit(p) {
+    // ① 路由参数 ② global ③ storage，逐级兜底
+    const q = p && p.w ? decodeURIComponent(String(p.w)) : "";
+    let wsel = q || (typeof global !== "undefined" && global.__selw) || "";
+    if (wsel) {
+      this.fill(wsel);
+      return;
+    }
+    getSel((w) => {
+      if (w) this.fill(w);
+      else this.w = "没拿到词";
+    });
+  },
+
+  fill(wsel) {
+    let i = typeof global !== "undefined" && typeof global.__sel === "number" ? global.__sel : -1;
+    const it0 = parse(i);
+    if (i < 0 || (it0 && it0.w && it0.w.toLowerCase() !== wsel.toLowerCase())) i = findIndex(wsel);
+    this.idx = i;
+    const it = parse(i);
+    this.w = it.w || wsel;
+    this.ws = fitFont(this.w, 140);
+    this.groups = it.groups;
+    this.fam = it.fam;
+    this.tier = tierOf(i);
+  },
+
+  del() {
+    const k = (this.w || (typeof global !== "undefined" && global.__selw) || "").toLowerCase();
+    if (!k) { this.tip = "没找到这个词"; return; }
+    loadWrong((keys) => {
+      const out = [];
+      for (let i = 0; i < keys.length; i++) {
+        if (keys[i] !== k) out.push(keys[i]);
+      }
+      saveWrong(out, () => {
+        this.tip = "已删除";
+        if (typeof global !== "undefined") global.__wrDirty = true;
+        setTimeout(() => router.back(), 400);
+      });
+    });
+  },
+
+  back() { router.back(); },
+};
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+}
+.h {
+  font-size: 13px;
+  color: #ffffff;
+  text-align: center;
+  height: 26px;
+  flex-shrink: 0;
+}
+/* 240dp = 头 26 + 滚动区 168 + 底栏 46；scroll 必须给死高度，flex:1 在真机上滚不动 */
+.body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 168px;
+}
+.inner {
+  flex-direction: column;
+  width: 100%;
+  padding: 4px 14px 10px 14px;
+}
+.w {
+  font-size: 24px;
+  color: #ffffff;
+  font-weight: bold;
+  flex-shrink: 0;
+  lines: 1;
+  text-align: center;
+}
+.g {
+  flex-direction: column;
+  flex-shrink: 0;
+  margin-top: 8px;
+}
+.gb {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: #cfd4dd;
+}
+.hr {
+  height: 1px;
+  flex-shrink: 0;
+  margin-top: 8px;
+  background-color: #1b1e24;
+}
+.famBox {
+  flex-direction: column;
+  flex-shrink: 0;
+  margin-top: 14px;
+}
+.famT {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: #6f7787;
+}
+.fam {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: #aeb5c2;
+  margin-top: 4px;
+}
+.bar {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  height: 46px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.hit {
+  flex: 1;
+  height: 46px;
+  justify-content: center;
+  align-items: center;
+}
+.bt {
+  font-size: 14px;
+  color: #cfd4dd;
+  text-align: center;
+}
+.del {
+  color: #c46a6a;
+}
+.tip {
+  color: #7fd18a;
+}
+</style>

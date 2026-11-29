@@ -1,0 +1,204 @@
+<template>
+  <div class="page" @swipe="onSwipe">
+    <div class="top">
+      <text class="sc">对 {{ ok }} 错 {{ bad }}</text>
+    </div>
+
+    <text class="w" style="font-size: {{ ws }}px;">{{ w }}</text>
+
+    <div class="opts">
+      <div class="opt {{ $item.cls }}" for="{{ opts }}" @click="pick($item.id)">
+        <text class="ot">{{ $item.t }}</text>
+      </div>
+    </div>
+
+    <div class="bar">
+      <div class="hit" @click="back">
+        <text class="bt">返回</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import { fitFont, parse, total, loadWrong, saveWrong, resolve } from "../../common/store.js";
+
+export default {
+  data: {
+    w: "",
+    ws: 24,
+    opts: [],
+    seq: 0,
+    ok: 0,
+    bad: 0,
+    tip: "",
+  },
+
+  onInit() {
+    this.wrong = [];
+    this.lock = false;
+    loadWrong((arr) => { this.wrong = arr; });
+    this.next();
+  },
+
+  next() {
+    this.lock = false;
+    // 60% 从错词本抽（重点复习），其余全库随机
+    let idx = -1;
+    if (this.wrong && this.wrong.length > 0 && Math.random() < 0.6) {
+      const k = this.wrong[Math.floor(Math.random() * this.wrong.length)];
+      const hit = resolve([k]);
+      if (hit.length && hit[0].idx >= 0) idx = hit[0].idx;
+    }
+    if (idx < 0) idx = Math.floor(Math.random() * total());
+    for (let t = 0; t < 8 && idx === this.lastIdx; t++) {
+      idx = Math.floor(Math.random() * total());
+    }
+    this.lastIdx = idx;
+    this.curIdx = idx;
+    const it = parse(idx);
+    this.w = it.w;
+    const len = Math.max(it.w.length, 1);
+    this.ws = fitFont(it.w, 140);
+    const rg = it.groups[0] || { pos: "", body: "" };
+    const right = rg.pos + rg.body;
+
+    const seen = {};
+    seen[right.slice(0, 4)] = 1;
+    const opts = [{ id: 0, t: right, cls: "o" }];
+    let guard = 0;
+    while (opts.length < 3 && guard < 200) {
+      guard++;
+      const r = Math.floor(Math.random() * total());
+      if (r === idx) continue;
+      const dg = parse(r).groups[0] || { pos: "", body: "" };
+      const b = dg.pos + dg.body;
+      if (!b) continue;
+      const k = b.slice(0, 4);
+      if (seen[k]) continue;
+      seen[k] = 1;
+      opts.push({ id: opts.length, t: b, cls: "o" });
+    }
+
+    // 打乱
+    for (let i = opts.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
+    }
+    this.answer = right;
+    this.opts = opts;
+    this.seq = this.seq + 1;
+  },
+
+  pick(id) {
+    if (this.lock) return;
+    this.lock = true;
+    const src = this.opts;
+    const next = [];
+    let hit = false;
+    for (let i = 0; i < src.length; i++) {
+      const o = src[i];
+      if (o.t === this.answer) {
+        if (o.id === id) hit = true;
+        next.push({ id: o.id, t: o.t, cls: "good" });
+      } else {
+        next.push({ id: o.id, t: o.t, cls: o.id === id ? "bad" : "o" });
+      }
+    }
+    this.opts = next;
+
+    if (hit) {
+      this.ok = this.ok + 1;
+      this.tip = "对";
+      setTimeout(() => this.next(), 550);
+    } else {
+      this.bad = this.bad + 1;
+      this.tip = "已加入错词本";
+      const key = this.w.toLowerCase();
+      if (this.wrong.indexOf(key) < 0) {
+        this.wrong.push(key);
+        saveWrong(this.wrong);
+      }
+      setTimeout(() => this.next(), 1100);
+    }
+  },
+
+  back() { router.back(); },
+
+  onSwipe(e) {
+    if (e && e.direction === "right") router.back();
+  },
+};
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background-color: #000000;
+  padding: 6px 14px 0 14px;
+}
+.top {
+  flex-direction: row;
+  justify-content: center;
+  height: 18px;
+}
+.sc {
+  font-size: 11px;
+  color: #8b93a1;
+}
+.w {
+  height: 54px;
+  color: #ffffff;
+  font-weight: bold;
+  text-align: center;
+  margin-top: 4px;
+  lines: 1;
+}
+.opts {
+  flex: 1;
+  flex-direction: column;
+}
+.opt {
+  height: 40px;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background-color: #16181d;
+}
+.ot {
+  font-size: 12px;
+  color: #cfd4dd;
+  text-align: center;
+  lines: 2;
+  text-overflow: ellipsis;
+}
+.good {
+  background-color: #17361f;
+}
+.bad {
+  background-color: #3a1a1a;
+}
+.bar {
+  flex-direction: row;
+  align-items: center;
+  height: 44px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+.hit {
+  flex: 1;
+  height: 44px;
+  justify-content: center;
+  align-items: center;
+}
+.bt {
+  font-size: 14px;
+  color: #cfd4dd;
+  text-align: center;
+}
+</style>

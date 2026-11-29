@@ -1,0 +1,54 @@
+<template>
+  <div class="page">
+    <text class="title">单词卡</text>
+    <div class="hr"></div>
+    <div class="btn" @click="goCard"><text class="bt">刷词</text></div>
+    <div class="hr"></div>
+    <div class="btn" @click="goWrong"><text class="bt">错词本</text></div>
+    <div class="hr"></div>
+    <div class="btn" @click="goQuiz"><text class="bt">英译汉</text></div>
+    <div class="hr"></div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+
+export default {
+  onShow() {
+    if (global.runGC) global.runGC();
+  },
+
+  goCard() { router.push({ uri: "/pages/card" }); },
+  goWrong() { router.push({ uri: "/pages/wrong" }); },
+  goQuiz() { router.push({ uri: "/pages/quiz" }); },
+};
+</script>
+
+<style>
+.page {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 10px 14px;
+  background-color: #000000;
+}
+.title {
+  font-size: 14px;
+  color: #ffffff;
+  text-align: center;
+  height: 30px;
+}
+.hr {
+  height: 1px;
+  background-color: #1b1e24;
+}
+.btn {
+  height: 60px;
+  justify-content: center;
+}
+.bt {
+  font-size: 15px;
+  color: #ffffff;
+}
+</style>
